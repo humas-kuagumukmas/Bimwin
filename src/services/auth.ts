@@ -11,6 +11,7 @@ provider.addScope('https://www.googleapis.com/auth/drive.file');
 
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
+let guestUser: User | null = null;
 
 export const initAuth = (
   onAuthSuccess: (user: User, token: string) => void,
@@ -20,12 +21,11 @@ export const initAuth = (
     if (user) {
       if (cachedAccessToken) {
         onAuthSuccess(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        // Try to get token via credential or force sign-in if needed, 
-        // but if signed in already without cached token, user can re-trigger googleSignIn if token needed.
-        // For Google API calls, we require the OAuth token from signInWithPopup.
+      } else {
         onAuthSuccess(user, cachedAccessToken || '');
       }
+    } else if (guestUser) {
+      onAuthSuccess(guestUser, '');
     } else {
       cachedAccessToken = null;
       onAuthFailure();
@@ -42,13 +42,33 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
       throw new Error('Gagal mendapatkan Google OAuth Access Token dari Firebase.');
     }
     cachedAccessToken = credential.accessToken;
+    guestUser = null;
     return { user: result.user, accessToken: cachedAccessToken };
   } catch (error: any) {
     console.error('Sign in error:', error);
+    if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+      throw new Error('Jendela login Google ditutup sebelum selesai. Silakan coba lagi.');
+    }
+    if (error.code === 'auth/popup-blocked') {
+      throw new Error('Pop-up Google login diblokir oleh browser. Harap izinkan pop-up untuk situs ini.');
+    }
     throw error;
   } finally {
     isSigningIn = false;
   }
+};
+
+export const loginAsGuest = (): { user: User; accessToken: string } => {
+  const dummyUser = {
+    uid: 'guest-' + Date.now(),
+    displayName: 'Peserta Tamu (KUA Gumukmas)',
+    email: 'tamu.bimwin@kuagumukmas.go.id',
+    photoURL: null,
+  } as unknown as User;
+
+  guestUser = dummyUser;
+  cachedAccessToken = null;
+  return { user: dummyUser, accessToken: '' };
 };
 
 export const getAccessToken = async (): Promise<string | null> => {
@@ -56,6 +76,11 @@ export const getAccessToken = async (): Promise<string | null> => {
 };
 
 export const logout = async () => {
-  await signOut(auth);
+  try {
+    await signOut(auth);
+  } catch (e) {
+    // ignore
+  }
   cachedAccessToken = null;
+  guestUser = null;
 };

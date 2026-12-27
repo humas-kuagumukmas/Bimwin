@@ -1,13 +1,14 @@
 import React from 'react';
-import { BookOpen, Award, FileSpreadsheet, ShieldCheck, Heart } from 'lucide-react';
+import { BookOpen, Award, FileSpreadsheet, ShieldCheck, UserCheck } from 'lucide-react';
 
 interface AuthScreenProps {
   onSignIn: () => void;
+  onGuestLogin: () => void;
   isSigningIn: boolean;
   notice: string | null;
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, isSigningIn, notice }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onGuestLogin, isSigningIn, notice }) => {
   return (
     <div className="min-h-[85vh] bg-gradient-to-b from-emerald-50 via-teal-50 to-slate-100 flex items-center justify-center px-4 py-12">
       <div className="max-w-4xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden border border-emerald-100 grid md:grid-cols-12 gap-0">
@@ -62,7 +63,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, isSigningIn, n
             </div>
             <h3 className="text-xl font-bold text-slate-900">Mulai Sesi Bimwin</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Masuk menggunakan akun Google Anda untuk memulai pretest, membaca modul, dan merekap nilai otomatis ke Google Drive.
+              Masuk menggunakan akun Google Anda untuk rekap nilai otomatis ke Google Drive, atau gunakan mode cepat.
             </p>
           </div>
 
@@ -87,7 +88,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, isSigningIn, n
               <span>{isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}</span>
             </button>
 
-            <div className="text-center pt-4">
+            <button
+              onClick={onGuestLogin}
+              className="w-full flex items-center justify-center gap-2 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold py-3 px-4 rounded-xl shadow-md transition text-sm"
+            >
+              <UserCheck className="w-4 h-4 text-amber-300" />
+              <span>Masuk sebagai Peserta (Mode Cepat)</span>
+            </button>
+
+            <div className="text-center pt-2">
               <span className="text-[11px] text-slate-400 flex items-center justify-center gap-1">
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
                 Otomatis membuat Spreadsheet rekap nilai di Google Drive Anda

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User } from 'firebase/auth';
-import { initAuth, googleSignIn, logout } from './services/auth';
+import { initAuth, googleSignIn, loginAsGuest, logout } from './services/auth';
 import { Header } from './components/Header';
 import { AuthScreen } from './components/AuthScreen';
 import { HomeDashboard } from './components/HomeDashboard';
@@ -56,10 +56,17 @@ export default function App() {
       }
     } catch (err: any) {
       console.error('Login failed:', err);
-      setAuthNotice('Gagal masuk. Izinkan pop-up atau periksa koneksi Google Anda.');
+      setAuthNotice(err.message || 'Gagal masuk. Izinkan pop-up atau periksa koneksi Google Anda.');
     } finally {
       setIsSigningIn(false);
     }
+  };
+
+  const handleGuestLogin = () => {
+    const result = loginAsGuest();
+    setUser(result.user);
+    setSuamiName('Peserta Bimwin');
+    setNeedsAuth(false);
   };
 
   const handleLogout = async () => {
@@ -82,7 +89,14 @@ export default function App() {
   }
 
   if (needsAuth) {
-    return <AuthScreen onSignIn={handleLogin} isSigningIn={isSigningIn} notice={authNotice} />;
+    return (
+      <AuthScreen
+        onSignIn={handleLogin}
+        onGuestLogin={handleGuestLogin}
+        isSigningIn={isSigningIn}
+        notice={authNotice}
+      />
+    );
   }
 
   return (
