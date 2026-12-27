@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Bimbingan Perkawinan KUA Gumukmas",
+  "description": "Aplikasi Pretest & Posttest Bimbingan Perkawinan KUA Gumukmas lengkap dengan pembahasan, sertifikat kelulusan otomatis, dan sinkronisasi rekap nilai ke Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
