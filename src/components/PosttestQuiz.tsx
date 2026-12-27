@@ -1,26 +1,29 @@
 import React, { useState } from 'react';
-import { ShieldCheck, CheckCircle2, XCircle, ArrowRight, RotateCcw, Award, FileSpreadsheet, Loader2 } from 'lucide-react';
-import { POSTTEST_QUESTIONS, Question } from '../data/bimwinData';
+import { ShieldCheck, CheckCircle2, XCircle, ArrowRight, RotateCcw, Award, FileSpreadsheet, Loader2, FileCheck } from 'lucide-react';
+import { POSTTEST_QUESTIONS } from '../data/bimwinData';
 import { saveRecordToGoogleSheets, BimwinRecord } from '../services/googleSheets';
 
 interface PosttestQuizProps {
   onCompletePosttest: (score: number, passed: boolean) => void;
-  onOpenCertificate: () => void;
+  onOpenSTL: (participantName: string, nik: string, facilitatorName: string, score: number) => void;
   userName: string;
   userEmail: string;
 }
 
 export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
   onCompletePosttest,
-  onOpenCertificate,
+  onOpenSTL,
   userName,
-  userEmail,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<number[]>(new Array(POSTTEST_QUESTIONS.length).fill(-1));
-  const [suamiName, setSuamiName] = useState(userName || '');
-  const [istriName, setIstriName] = useState('');
+  
+  // Perorangan participant details
+  const [participantName, setParticipantName] = useState(userName || '');
+  const [nik, setNik] = useState('');
   const [kontak, setKontak] = useState('');
+  const [facilitatorName, setFacilitatorName] = useState('H. Ahmad Fauzi, S.Ag');
+
   const [isStarted, setIsStarted] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [score, setScore] = useState(0);
@@ -33,8 +36,8 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
 
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!suamiName || !istriName || !kontak) {
-      alert('Mohon lengkapi Nama Calon Suami, Nama Calon Istri, dan No. HP/WhatsApp.');
+    if (!participantName || !nik || !kontak || !facilitatorName) {
+      alert('Mohon lengkapi Nama Peserta, NIK, No. HP, dan Nama Fasilitator KUA.');
       return;
     }
     setIsStarted(true);
@@ -75,13 +78,13 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
 
     // Automatically save to Google Sheets & Drive
     setIsSyncing(true);
-    setSyncStatus('Menyimpan rekap nilai ke Google Drive...');
+    setSyncStatus('Menyimpan rekap nilai perorangan ke Google Drive...');
     const record: BimwinRecord = {
       tanggal: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }),
-      namaSuami: suamiName,
-      namaIstri: istriName,
+      namaSuami: participantName,
+      namaIstri: `NIK: ${nik} | Fasilitator: ${facilitatorName}`,
       kontak,
-      nilaiPretest: 0, // Will be paired or saved as current posttest
+      nilaiPretest: 0,
       nilaiPosttest: finalScore,
       status: isPassed ? 'LULUS' : 'TIDAK LULUS',
     };
@@ -112,33 +115,33 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
           </div>
           <div className="text-center mb-8">
             <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-              Ujian Akhir Bimwin
+              Ujian Perorangan & STL Bimwin
             </span>
-            <h2 className="text-2xl font-bold text-slate-900 mt-2">Formulir Pendaftaran & Posttest</h2>
+            <h2 className="text-2xl font-bold text-slate-900 mt-2">Formulir Peserta Bimwin</h2>
             <p className="text-slate-500 text-xs mt-1">
-              Masukkan identitas calon pengantin sebelum memulai Ujian Posttest KUA Gumukmas. Nilai minimal kelulusan adalah 70.
+              Masukkan data diri perorangan dan nama fasilitator KUA pengampu sebelum memulai Posttest. Kelulusan (Nilai ≥ 70) akan menerbitkan Surat Tanda Lulus (STL Bimwin).
             </p>
           </div>
 
           <form onSubmit={handleStart} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Nama Calon Suami</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Peserta (Perorangan)</label>
               <input
                 type="text"
-                value={suamiName}
-                onChange={(e) => setSuamiName(e.target.value)}
-                placeholder="cth: Ahmad Fauzi, S.Pd"
+                value={participantName}
+                onChange={(e) => setParticipantName(e.target.value)}
+                placeholder="cth: Ahmad Fauzi / Siti Aisyah"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Nama Calon Istri</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">NIK / No. Pendaftaran Nikah</label>
               <input
                 type="text"
-                value={istriName}
-                onChange={(e) => setIstriName(e.target.value)}
-                placeholder="cth: Siti Aisyah, S.Farm"
+                value={nik}
+                onChange={(e) => setNik(e.target.value)}
+                placeholder="cth: 350912xxxxxxxxxx"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
@@ -150,6 +153,17 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
                 value={kontak}
                 onChange={(e) => setKontak(e.target.value)}
                 placeholder="cth: 081234567890"
+                required
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Nama Fasilitator / Penghulu KUA Pengampu</label>
+              <input
+                type="text"
+                value={facilitatorName}
+                onChange={(e) => setFacilitatorName(e.target.value)}
+                placeholder="cth: H. Ahmad Fauzi, S.Ag (Penghulu KUA Gumukmas)"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
@@ -172,10 +186,10 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
       <div className="mb-6 flex items-center justify-between">
         <div>
           <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-            Ujian Akhir (Posttest)
+            Ujian Akhir (Posttest Perorangan)
           </span>
           <h2 className="text-2xl font-extrabold text-slate-900 mt-2">
-            Pasangan: {suamiName} & {istriName}
+            Peserta: {participantName} (NIK: {nik})
           </h2>
         </div>
         <div className="text-xs font-bold text-slate-500 bg-white px-3 py-1.5 rounded-xl shadow-sm border border-slate-200">
@@ -252,7 +266,7 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
           </div>
         </div>
       ) : (
-        /* Result & Certificate View */
+        /* Result & STL View */
         <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-md border border-slate-100 text-center space-y-6">
           <div
             className={`w-20 h-20 rounded-3xl mx-auto flex items-center justify-center shadow-inner ${
@@ -267,7 +281,7 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
             </h3>
             <p className="text-slate-500 text-sm mt-1">
               {passed
-                ? 'Sertifikat kelulusan digital Anda telah diterbitkan dan tersimpan di Google Drive.'
+                ? 'Surat Tanda Lulus (STL Bimwin) perorangan Anda telah diterbitkan dan ditandatangani fasilitator.'
                 : 'Nilai Anda di bawah 70. Silakan pelajari kembali materi modul dan ulangi ujian posttest.'}
             </p>
           </div>
@@ -296,10 +310,10 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
           <div className="flex flex-wrap justify-center gap-4 pt-4">
             {passed && (
               <button
-                onClick={onOpenCertificate}
+                onClick={() => onOpenSTL(participantName, nik, facilitatorName, score)}
                 className="px-6 py-3 rounded-xl text-sm font-bold bg-amber-400 hover:bg-amber-300 text-emerald-950 shadow-md transition flex items-center gap-2"
               >
-                <Award className="w-4 h-4" /> Lihat & Unduh Sertifikat
+                <FileCheck className="w-4 h-4" /> Lihat & Unduh Surat Tanda Lulus (STL Bimwin)
               </button>
             )}
             <button

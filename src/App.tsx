@@ -8,7 +8,7 @@ import { ModuleList } from './components/ModuleList';
 import { PretestQuiz } from './components/PretestQuiz';
 import { PosttestQuiz } from './components/PosttestQuiz';
 import { AdminDriveLogs } from './components/AdminDriveLogs';
-import { CertificateModal } from './components/CertificateModal';
+import { STLModal } from './components/STLModal';
 import { BIMWIN_MODULES } from './data/bimwinData';
 
 export default function App() {
@@ -23,15 +23,16 @@ export default function App() {
   const [pretestResult, setPretestResult] = useState<{ score: number; passed: boolean } | null>(null);
   const [posttestResult, setPosttestResult] = useState<{ score: number; passed: boolean } | null>(null);
 
-  const [suamiName, setSuamiName] = useState('');
-  const [istriName, setIstriName] = useState('');
-  const [isCertOpen, setIsCertOpen] = useState(false);
+  const [participantName, setParticipantName] = useState('');
+  const [nik, setNik] = useState('');
+  const [facilitatorName, setFacilitatorName] = useState('');
+  const [isSTLOpen, setIsSTLOpen] = useState(false);
 
   useEffect(() => {
     const unsubscribe = initAuth(
       (signedInUser) => {
         setUser(signedInUser);
-        setSuamiName(signedInUser.displayName || 'Calon Suami');
+        setParticipantName(signedInUser.displayName || 'Peserta Bimwin');
         setNeedsAuth(false);
         setIsCheckingAuth(false);
       },
@@ -51,7 +52,7 @@ export default function App() {
       const result = await googleSignIn();
       if (result) {
         setUser(result.user);
-        setSuamiName(result.user.displayName || 'Calon Suami');
+        setParticipantName(result.user.displayName || 'Peserta Bimwin');
         setNeedsAuth(false);
       }
     } catch (err: any) {
@@ -65,7 +66,7 @@ export default function App() {
   const handleGuestLogin = () => {
     const result = loginAsGuest();
     setUser(result.user);
-    setSuamiName('Peserta Bimwin');
+    setParticipantName('Peserta Bimwin Perorangan');
     setNeedsAuth(false);
   };
 
@@ -82,7 +83,7 @@ export default function App() {
           <div className="w-12 h-12 rounded-xl bg-amber-400 text-emerald-950 font-bold text-2xl mx-auto flex items-center justify-center animate-bounce">
             KUA
           </div>
-          <p className="text-sm text-emerald-200">Memuat Sistem Bimbingan Perkawinan...</p>
+          <p className="text-sm text-emerald-200">Memuat Sistem Bimbingan Perkawinan Perorangan...</p>
         </div>
       </div>
     );
@@ -119,7 +120,7 @@ export default function App() {
               setActiveTab={setActiveTab}
               pretestResult={pretestResult}
               posttestResult={posttestResult}
-              onOpenCertificate={() => setIsCertOpen(true)}
+              onOpenCertificate={() => setIsSTLOpen(true)}
             />
           )}
 
@@ -138,9 +139,13 @@ export default function App() {
             <PosttestQuiz
               onCompletePosttest={(score, passed) => {
                 setPosttestResult({ score, passed });
-                if (passed) setIsCertOpen(true);
               }}
-              onOpenCertificate={() => setIsCertOpen(true)}
+              onOpenSTL={(pName, pNik, pFacilitator) => {
+                setParticipantName(pName);
+                setNik(pNik);
+                setFacilitatorName(pFacilitator);
+                setIsSTLOpen(true);
+              }}
               userName={user?.displayName || ''}
               userEmail={user?.email || ''}
             />
@@ -155,18 +160,19 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div>
             <p className="font-bold text-white text-sm">Kantor Urusan Agama (KUA) Kecamatan Gumukmas</p>
-            <p className="text-emerald-300 mt-0.5">Kabupaten Jember, Jawa Timur • Layanan Bimbingan Perkawinan Digital</p>
+            <p className="text-emerald-300 mt-0.5">Kabupaten Jember, Jawa Timur • Layanan Bimbingan Perkawinan Perorangan</p>
           </div>
           <p className="text-emerald-400">© 2026 KUA Gumukmas. Hak Cipta Dilindungi.</p>
         </div>
       </footer>
 
-      {/* Certificate Modal */}
-      <CertificateModal
-        isOpen={isCertOpen}
-        onClose={() => setIsCertOpen(false)}
-        suamiName={suamiName}
-        istriName={istriName || 'Calon Istri'}
+      {/* STL Modal (Surat Tanda Lulus Bimbingan Perkawinan) */}
+      <STLModal
+        isOpen={isSTLOpen}
+        onClose={() => setIsSTLOpen(false)}
+        participantName={participantName}
+        nik={nik || '350912xxxxxxxxxx'}
+        facilitatorName={facilitatorName || 'H. Ahmad Fauzi, S.Ag'}
         score={posttestResult?.score || 85}
       />
     </div>

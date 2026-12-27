@@ -151,8 +151,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 Google Sheets
               </span>
             </div>
-            <h3 className="font-bold text-slate-900 text-lg mb-1">Sertifikat & Rekap</h3>
-            <p className="text-xs text-slate-500 mb-4">Unduh sertifikat kelulusan & cek rekap di Google Drive.</p>
+            <h3 className="font-bold text-slate-900 text-lg mb-1">STL Bimwin & Rekap</h3>
+            <p className="text-xs text-slate-500 mb-4">Unduh Surat Tanda Lulus untuk ditunjukkan ke Admin KUA & cek rekap di Drive.</p>
           </div>
           <div className="flex items-center justify-between">
             {posttestResult?.passed && (
@@ -160,7 +160,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 onClick={onOpenCertificate}
                 className="text-xs font-bold text-amber-700 hover:text-amber-900 flex items-center gap-1"
               >
-                Lihat Sertifikat <ArrowRight className="w-3.5 h-3.5" />
+                Lihat STL Bimwin <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
             <button
