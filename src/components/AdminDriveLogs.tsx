@@ -53,7 +53,7 @@ export const AdminDriveLogs: React.FC<AdminDriveLogsProps> = ({ userEmail }) => 
       {/* Table of records */}
       <div className="bg-white rounded-3xl shadow-md border border-slate-100 overflow-hidden">
         <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="font-bold text-slate-900 text-lg">Daftar Rekap Nilai Peserta</h3>
+          <h3 className="font-bold text-slate-900 text-lg">Daftar Rekap Nilai Peserta Perorangan</h3>
           <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
             Total: {records.length} Peserta
           </span>
@@ -71,10 +71,11 @@ export const AdminDriveLogs: React.FC<AdminDriveLogsProps> = ({ userEmail }) => 
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="p-4 font-bold">Tanggal</th>
-                  <th className="p-4 font-bold">Nama Calon Suami</th>
-                  <th className="p-4 font-bold">Nama Calon Istri</th>
+                  <th className="p-4 font-bold">Nama Peserta</th>
+                  <th className="p-4 font-bold">NIK</th>
                   <th className="p-4 font-bold">No. Kontak</th>
                   <th className="p-4 font-bold text-center">Nilai Posttest</th>
+                  <th className="p-4 font-bold">Fasilitator</th>
                   <th className="p-4 font-bold text-center">Status</th>
                 </tr>
               </thead>
@@ -82,10 +83,11 @@ export const AdminDriveLogs: React.FC<AdminDriveLogsProps> = ({ userEmail }) => 
                 {records.map((rec, idx) => (
                   <tr key={idx} className="hover:bg-slate-50 transition">
                     <td className="p-4 text-slate-600 whitespace-nowrap">{rec.tanggal}</td>
-                    <td className="p-4 font-bold text-slate-900">{rec.namaSuami}</td>
-                    <td className="p-4 font-bold text-slate-900">{rec.namaIstri}</td>
+                    <td className="p-4 font-bold text-slate-900">{rec.namaPeserta}</td>
+                    <td className="p-4 text-slate-600">{rec.nik}</td>
                     <td className="p-4 text-slate-600">{rec.kontak}</td>
                     <td className="p-4 text-center font-extrabold text-emerald-800">{rec.nilaiPosttest}</td>
+                    <td className="p-4 text-slate-700">{rec.fasilitator}</td>
                     <td className="p-4 text-center">
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${

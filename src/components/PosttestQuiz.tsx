@@ -81,12 +81,13 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
     setSyncStatus('Menyimpan rekap nilai perorangan ke Google Drive...');
     const record: BimwinRecord = {
       tanggal: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }),
-      namaSuami: participantName,
-      namaIstri: `NIK: ${nik} | Fasilitator: ${facilitatorName}`,
+      namaPeserta: participantName,
+      nik,
       kontak,
       nilaiPretest: 0,
       nilaiPosttest: finalScore,
       status: isPassed ? 'LULUS' : 'TIDAK LULUS',
+      fasilitator: facilitatorName,
     };
 
     const res = await saveRecordToGoogleSheets(record);

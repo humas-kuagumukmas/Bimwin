@@ -2,12 +2,13 @@ import { getAccessToken } from './auth';
 
 export interface BimwinRecord {
   tanggal: string;
-  namaSuami: string;
-  namaIstri: string;
+  namaPeserta: string;
+  nik: string;
   kontak: string;
   nilaiPretest: number;
   nilaiPosttest: number;
   status: 'LULUS' | 'TIDAK LULUS';
+  fasilitator: string;
 }
 
 const SHEET_NAME = 'KUA_Gumukmas_Rekap_Bimwin';
@@ -59,9 +60,9 @@ export async function saveRecordToGoogleSheets(record: BimwinRecord): Promise<{ 
         throw new Error('Gagal membuat Google Spreadsheet baru.');
       }
 
-      // Add header row
+      // Add header row for perorangan participants
       await fetch(
-        `https://sheets.googleapis.com/spreadsheets/v4/spreadsheets/${spreadsheetId}/values/Rekap Bimwin!A1:G1?valueInputOption=USER_ENTERED`,
+        `https://sheets.googleapis.com/spreadsheets/v4/spreadsheets/${spreadsheetId}/values/Rekap Bimwin!A1:H1?valueInputOption=USER_ENTERED`,
         {
           method: 'PUT',
           headers: {
@@ -71,12 +72,13 @@ export async function saveRecordToGoogleSheets(record: BimwinRecord): Promise<{ 
           body: JSON.stringify({
             values: [[
               'Tanggal',
-              'Nama Calon Suami',
-              'Nama Calon Istri',
+              'Nama Peserta',
+              'NIK / No. Pendaftaran',
               'No. HP / WhatsApp',
               'Nilai Pretest',
               'Nilai Posttest',
-              'Status Kelulusan'
+              'Status Kelulusan',
+              'Fasilitator'
             ]],
           }),
         }
@@ -85,7 +87,7 @@ export async function saveRecordToGoogleSheets(record: BimwinRecord): Promise<{ 
 
     // 3. Append record row
     const appendRes = await fetch(
-      `https://sheets.googleapis.com/spreadsheets/v4/spreadsheets/${spreadsheetId}/values/Rekap Bimwin!A:G:append?valueInputOption=USER_ENTERED`,
+      `https://sheets.googleapis.com/spreadsheets/v4/spreadsheets/${spreadsheetId}/values/Rekap Bimwin!A:H:append?valueInputOption=USER_ENTERED`,
       {
         method: 'POST',
         headers: {
@@ -95,12 +97,13 @@ export async function saveRecordToGoogleSheets(record: BimwinRecord): Promise<{ 
         body: JSON.stringify({
           values: [[
             record.tanggal,
-            record.namaSuami,
-            record.namaIstri,
+            record.namaPeserta,
+            record.nik,
             record.kontak,
             record.nilaiPretest,
             record.nilaiPosttest,
-            record.status
+            record.status,
+            record.fasilitator
           ]],
         }),
       }
@@ -135,7 +138,19 @@ export function saveToLocalFallback(record: BimwinRecord) {
 export function getLocalRecords(): BimwinRecord[] {
   try {
     const data = localStorage.getItem('kua_gumukmas_bimwin_records');
-    return data ? JSON.parse(data) : [];
+    if (!data) return [];
+    const parsed = JSON.parse(data);
+    // Migrate legacy couple records if any exist
+    return parsed.map((item: any) => ({
+      tanggal: item.tanggal || '-',
+      namaPeserta: item.namaPeserta || item.namaSuami || 'Peserta',
+      nik: item.nik || (item.namaIstri ? item.namaIstri.split('|')[0]?.replace('NIK: ', '').trim() : '-'),
+      kontak: item.kontak || '-',
+      nilaiPretest: item.nilaiPretest || 0,
+      nilaiPosttest: item.nilaiPosttest || 0,
+      status: item.status || 'LULUS',
+      fasilitator: item.fasilitator || 'H. Ahmad Fauzi, S.Ag',
+    }));
   } catch (e) {
     return [];
   }
