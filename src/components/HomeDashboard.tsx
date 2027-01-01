@@ -1,12 +1,13 @@
 import React from 'react';
 import { BookOpen, Award, ShieldCheck, FileSpreadsheet, CheckCircle2, ArrowRight, User as UserIcon } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { BimwinModule } from '../data/bimwinData';
+import type { BimwinModule } from '../data/bimwinData';
+import type { AppTab } from '../services/contentStorage';
 
 interface HomeDashboardProps {
   user: User | null;
   modules: BimwinModule[];
-  setActiveTab: (tab: 'home' | 'modules' | 'pretest' | 'posttest' | 'logs') => void;
+  setActiveTab: (tab: AppTab) => void;
   pretestResult: { score: number; passed: boolean } | null;
   posttestResult: { score: number; passed: boolean } | null;
   onOpenCertificate: () => void;
@@ -67,7 +68,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <BookOpen className="w-6 h-6" />
               </div>
               <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                4 Modul
+                {modules.length} Modul
               </span>
             </div>
             <h3 className="font-bold text-slate-900 text-lg mb-1">Materi Bimwin</h3>

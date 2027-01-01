@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { ShieldCheck, CheckCircle2, XCircle, ArrowRight, RotateCcw, Award, FileSpreadsheet, Loader2, FileCheck } from 'lucide-react';
-import { POSTTEST_QUESTIONS } from '../data/bimwinData';
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, CheckCircle2, XCircle, ArrowRight, RotateCcw, Award, FileSpreadsheet, Loader2, FileCheck, ClipboardList } from 'lucide-react';
+import type { Question } from '../data/bimwinData';
 import { saveRecordToGoogleSheets, BimwinRecord } from '../services/googleSheets';
 
 interface PosttestQuizProps {
+  questions: Question[];
   onCompletePosttest: (score: number, passed: boolean) => void;
   onOpenSTL: (participantName: string, nik: string, facilitatorName: string, score: number) => void;
   userName: string;
@@ -11,18 +12,20 @@ interface PosttestQuizProps {
 }
 
 export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
+  questions,
   onCompletePosttest,
   onOpenSTL,
   userName,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedAnswers, setSelectedAnswers] = useState<number[]>(new Array(POSTTEST_QUESTIONS.length).fill(-1));
+  const [selectedAnswers, setSelectedAnswers] = useState<number[]>(new Array(questions.length).fill(-1));
   
   // Perorangan participant details
   const [participantName, setParticipantName] = useState(userName || '');
   const [nik, setNik] = useState('');
   const [kontak, setKontak] = useState('');
   const [facilitatorName, setFacilitatorName] = useState('H. Ahmad Fauzi, S.Ag');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [isStarted, setIsStarted] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -32,44 +35,65 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [showReview, setShowReview] = useState(false);
 
-  const question = POSTTEST_QUESTIONS[currentIndex];
+  useEffect(() => {
+    setSelectedAnswers(new Array(questions.length).fill(-1));
+    setCurrentIndex(0);
+    setIsSubmitted(false);
+    setShowReview(false);
+  }, [questions]);
+
+  if (questions.length === 0) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
+        <div className="bg-white rounded-3xl p-10 shadow-md border border-slate-100 space-y-4">
+          <ClipboardList className="w-12 h-12 mx-auto text-slate-300" />
+          <h2 className="text-xl font-bold text-slate-900">Belum Ada Soal Posttest</h2>
+          <p className="text-sm text-slate-500">Tambahkan soal posttest terlebih dahulu melalui Mode Admin.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const safeIndex = Math.min(currentIndex, questions.length - 1);
+  const question = questions[safeIndex];
 
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!participantName || !nik || !kontak || !facilitatorName) {
-      alert('Mohon lengkapi Nama Peserta, NIK, No. HP, dan Nama Fasilitator KUA.');
+    if (!participantName.trim() || !nik.trim() || !kontak.trim() || !facilitatorName.trim()) {
+      setFormError('Mohon lengkapi Nama Peserta, NIK, No. HP, dan Nama Fasilitator.');
       return;
     }
+    setFormError(null);
     setIsStarted(true);
   };
 
   const handleSelectOption = (optionIdx: number) => {
     if (isSubmitted) return;
     const updated = [...selectedAnswers];
-    updated[currentIndex] = optionIdx;
+    updated[safeIndex] = optionIdx;
     setSelectedAnswers(updated);
   };
 
   const handleNext = () => {
-    if (currentIndex < POSTTEST_QUESTIONS.length - 1) {
-      setCurrentIndex(currentIndex + 1);
+    if (safeIndex < questions.length - 1) {
+      setCurrentIndex(safeIndex + 1);
     }
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
+    if (safeIndex > 0) {
+      setCurrentIndex(safeIndex - 1);
     }
   };
 
   const handleSubmit = async () => {
     let correctCount = 0;
-    POSTTEST_QUESTIONS.forEach((q, idx) => {
+    questions.forEach((q, idx) => {
       if (selectedAnswers[idx] === q.correctAnswer) {
         correctCount++;
       }
     });
-    const finalScore = Math.round((correctCount / POSTTEST_QUESTIONS.length) * 100);
+    const finalScore = Math.round((correctCount / questions.length) * 100);
     const isPassed = finalScore >= 70;
     setScore(finalScore);
     setPassed(isPassed);
@@ -100,7 +124,7 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
   };
 
   const handleReset = () => {
-    setSelectedAnswers(new Array(POSTTEST_QUESTIONS.length).fill(-1));
+    setSelectedAnswers(new Array(questions.length).fill(-1));
     setIsSubmitted(false);
     setCurrentIndex(0);
     setIsStarted(false);
@@ -123,6 +147,12 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
               Masukkan data diri perorangan dan nama fasilitator KUA pengampu sebelum memulai Posttest. Kelulusan (Nilai ≥ 70) akan menerbitkan Surat Tanda Lulus (STL Bimwin).
             </p>
           </div>
+
+          {formError && (
+            <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+              {formError}
+            </div>
+          )}
 
           <form onSubmit={handleStart} className="space-y-4">
             <div>
@@ -194,7 +224,7 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
           </h2>
         </div>
         <div className="text-xs font-bold text-slate-500 bg-white px-3 py-1.5 rounded-xl shadow-sm border border-slate-200">
-          Soal {currentIndex + 1} dari {POSTTEST_QUESTIONS.length}
+          Soal {safeIndex + 1} dari {questions.length}
         </div>
       </div>
 
@@ -206,14 +236,14 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
               {question.category}
             </span>
             <h3 className="text-lg sm:text-xl font-bold text-slate-900 mt-3 leading-snug">
-              {question.id}. {question.question}
+              {safeIndex + 1}. {question.question}
             </h3>
           </div>
 
           {/* Options */}
           <div className="space-y-3 mb-8">
             {question.options.map((opt, optIdx) => {
-              const isSelected = selectedAnswers[currentIndex] === optIdx;
+              const isSelected = selectedAnswers[safeIndex] === optIdx;
               return (
                 <button
                   key={optIdx}
@@ -241,14 +271,14 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
           <div className="flex items-center justify-between pt-6 border-t border-slate-100">
             <button
               onClick={handlePrev}
-              disabled={currentIndex === 0}
+              disabled={safeIndex === 0}
               className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 transition"
             >
               Sebelumnya
             </button>
 
             <div className="flex items-center space-x-2">
-              {currentIndex < POSTTEST_QUESTIONS.length - 1 ? (
+              {safeIndex < questions.length - 1 ? (
                 <button
                   onClick={handleNext}
                   className="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-800 hover:bg-emerald-900 text-white shadow-md transition flex items-center gap-1"
@@ -335,14 +365,14 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
           {showReview && (
             <div className="mt-8 text-left space-y-6 border-t border-slate-100 pt-8">
               <h4 className="font-bold text-slate-900 text-lg">Pembahasan Lengkap Soal Posttest</h4>
-              {POSTTEST_QUESTIONS.map((q, idx) => {
+              {questions.map((q, idx) => {
                 const userAns = selectedAnswers[idx];
                 const isCorrect = userAns === q.correctAnswer;
                 return (
                   <div key={q.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
                     <div className="flex items-start justify-between">
                       <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">
-                        Soal {q.id} ({q.category})
+                        Soal {idx + 1} ({q.category})
                       </span>
                       {isCorrect ? (
                         <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">

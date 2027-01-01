@@ -1,15 +1,40 @@
-import React, { useState } from 'react';
-import { BookOpen, Clock, User, CheckCircle2, ChevronRight, Award } from 'lucide-react';
-import { BimwinModule } from '../data/bimwinData';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, Clock, CheckCircle2, ChevronRight, Award } from 'lucide-react';
+import type { BimwinModule } from '../data/bimwinData';
+import type { AppTab } from '../services/contentStorage';
 
 interface ModuleListProps {
   modules: BimwinModule[];
-  setActiveTab: (tab: 'home' | 'modules' | 'pretest' | 'posttest' | 'logs') => void;
+  setActiveTab: (tab: AppTab) => void;
 }
 
 export const ModuleList: React.FC<ModuleListProps> = ({ modules, setActiveTab }) => {
-  const [selectedModId, setSelectedModId] = useState<string>(modules[0].id);
+  const [selectedModId, setSelectedModId] = useState<string>(modules[0]?.id || '');
   const [completedModules, setCompletedModules] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (modules.length > 0 && !modules.some((m) => m.id === selectedModId)) {
+      setSelectedModId(modules[0].id);
+    }
+  }, [modules, selectedModId]);
+
+  if (modules.length === 0) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
+        <div className="bg-white rounded-3xl p-10 shadow-md border border-slate-100 space-y-4">
+          <BookOpen className="w-12 h-12 mx-auto text-slate-300" />
+          <h2 className="text-xl font-bold text-slate-900">Belum Ada Modul Materi</h2>
+          <p className="text-sm text-slate-500">Tambahkan modul materi melalui menu Mode Admin.</p>
+          <button
+            onClick={() => setActiveTab('admin')}
+            className="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-800 hover:bg-emerald-900 text-white transition"
+          >
+            Buka Mode Admin
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const currentModule = modules.find((m) => m.id === selectedModId) || modules[0];
 

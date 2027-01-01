@@ -8,8 +8,22 @@ import { ModuleList } from './components/ModuleList';
 import { PretestQuiz } from './components/PretestQuiz';
 import { PosttestQuiz } from './components/PosttestQuiz';
 import { AdminDriveLogs } from './components/AdminDriveLogs';
+import { AdminPanel } from './components/AdminPanel';
 import { STLModal } from './components/STLModal';
-import { BIMWIN_MODULES } from './data/bimwinData';
+import type { BimwinModule, Question } from './data/bimwinData';
+import {
+  loadModules,
+  loadPosttestQuestions,
+  loadPretestQuestions,
+  resetModules,
+  resetPosttestQuestions,
+  resetPretestQuestions,
+  saveModules,
+  savePosttestQuestions,
+  savePretestQuestions,
+  type AppTab,
+  type BimwinContentBundle,
+} from './services/contentStorage';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -18,7 +32,12 @@ export default function App() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'home' | 'modules' | 'pretest' | 'posttest' | 'logs'>('home');
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
+
+  // Managed Materi & Soal (loaded from localStorage or defaults)
+  const [modules, setModules] = useState<BimwinModule[]>(() => loadModules());
+  const [pretestQuestions, setPretestQuestions] = useState<Question[]>(() => loadPretestQuestions());
+  const [posttestQuestions, setPosttestQuestions] = useState<Question[]>(() => loadPosttestQuestions());
   
   const [pretestResult, setPretestResult] = useState<{ score: number; passed: boolean } | null>(null);
   const [posttestResult, setPosttestResult] = useState<{ score: number; passed: boolean } | null>(null);
@@ -76,6 +95,43 @@ export default function App() {
     setNeedsAuth(true);
   };
 
+  const handleSaveModules = (next: BimwinModule[]) => {
+    setModules(next);
+    saveModules(next);
+  };
+
+  const handleResetModules = () => {
+    setModules(resetModules());
+  };
+
+  const handleSavePretest = (next: Question[]) => {
+    setPretestQuestions(next);
+    savePretestQuestions(next);
+    setPretestResult(null);
+  };
+
+  const handleResetPretest = () => {
+    setPretestQuestions(resetPretestQuestions());
+    setPretestResult(null);
+  };
+
+  const handleSavePosttest = (next: Question[]) => {
+    setPosttestQuestions(next);
+    savePosttestQuestions(next);
+    setPosttestResult(null);
+  };
+
+  const handleResetPosttest = () => {
+    setPosttestQuestions(resetPosttestQuestions());
+    setPosttestResult(null);
+  };
+
+  const handleImportBundle = (bundle: BimwinContentBundle) => {
+    handleSaveModules(bundle.modules);
+    handleSavePretest(bundle.pretestQuestions);
+    handleSavePosttest(bundle.posttestQuestions);
+  };
+
   if (isCheckingAuth) {
     return (
       <div className="min-h-screen bg-emerald-950 flex items-center justify-center text-white">
@@ -116,7 +172,7 @@ export default function App() {
           {activeTab === 'home' && (
             <HomeDashboard
               user={user}
-              modules={BIMWIN_MODULES}
+              modules={modules}
               setActiveTab={setActiveTab}
               pretestResult={pretestResult}
               posttestResult={posttestResult}
@@ -125,11 +181,12 @@ export default function App() {
           )}
 
           {activeTab === 'modules' && (
-            <ModuleList modules={BIMWIN_MODULES} setActiveTab={setActiveTab} />
+            <ModuleList modules={modules} setActiveTab={setActiveTab} />
           )}
 
           {activeTab === 'pretest' && (
             <PretestQuiz
+              questions={pretestQuestions}
               onComplete={(score, passed) => setPretestResult({ score, passed })}
               setActiveTab={setActiveTab}
             />
@@ -137,6 +194,7 @@ export default function App() {
 
           {activeTab === 'posttest' && (
             <PosttestQuiz
+              questions={posttestQuestions}
               onCompletePosttest={(score, passed) => {
                 setPosttestResult({ score, passed });
               }}
@@ -152,6 +210,22 @@ export default function App() {
           )}
 
           {activeTab === 'logs' && <AdminDriveLogs userEmail={user?.email || ''} />}
+
+          {activeTab === 'admin' && (
+            <AdminPanel
+              userEmail={user?.email || ''}
+              modules={modules}
+              pretestQuestions={pretestQuestions}
+              posttestQuestions={posttestQuestions}
+              onSaveModules={handleSaveModules}
+              onResetModules={handleResetModules}
+              onSavePretest={handleSavePretest}
+              onResetPretest={handleResetPretest}
+              onSavePosttest={handleSavePosttest}
+              onResetPosttest={handleResetPosttest}
+              onImportBundle={handleImportBundle}
+            />
+          )}
         </main>
       </div>
 

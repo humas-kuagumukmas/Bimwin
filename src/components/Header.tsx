@@ -1,10 +1,11 @@
 import React from 'react';
-import { BookOpen, Award, FileSpreadsheet, Home, LogOut, User as UserIcon, ShieldCheck } from 'lucide-react';
+import { BookOpen, Award, FileSpreadsheet, Home, LogOut, User as UserIcon, ShieldCheck, Settings } from 'lucide-react';
 import { User } from 'firebase/auth';
+import type { AppTab } from '../services/contentStorage';
 
 interface HeaderProps {
-  activeTab: 'home' | 'modules' | 'pretest' | 'posttest' | 'logs';
-  setActiveTab: (tab: 'home' | 'modules' | 'pretest' | 'posttest' | 'logs') => void;
+  activeTab: AppTab;
+  setActiveTab: (tab: AppTab) => void;
   user: User | null;
   onLogout: () => void;
   onSignIn: () => void;
@@ -44,10 +45,10 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Navigation Tabs */}
-          <nav className="hidden md:flex items-center space-x-1">
+          <nav className="hidden xl:flex items-center space-x-1">
             <button
               onClick={() => setActiveTab('home')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${
+              className={`px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 ${
                 activeTab === 'home'
                   ? 'bg-emerald-700 text-white shadow-inner'
                   : 'text-emerald-100 hover:bg-emerald-800/60'
@@ -58,7 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('modules')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${
+              className={`px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 ${
                 activeTab === 'modules'
                   ? 'bg-emerald-700 text-white shadow-inner'
                   : 'text-emerald-100 hover:bg-emerald-800/60'
@@ -69,7 +70,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('pretest')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${
+              className={`px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 ${
                 activeTab === 'pretest'
                   ? 'bg-emerald-700 text-white shadow-inner'
                   : 'text-emerald-100 hover:bg-emerald-800/60'
@@ -80,25 +81,36 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('posttest')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${
+              className={`px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 ${
                 activeTab === 'posttest'
                   ? 'bg-emerald-700 text-white shadow-inner'
                   : 'text-emerald-100 hover:bg-emerald-800/60'
               }`}
             >
               <ShieldCheck className="w-4 h-4" />
-              Posttest & Sertifikat
+              Posttest
             </button>
             <button
               onClick={() => setActiveTab('logs')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${
+              className={`px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 ${
                 activeTab === 'logs'
                   ? 'bg-emerald-700 text-white shadow-inner'
                   : 'text-emerald-100 hover:bg-emerald-800/60'
               }`}
             >
               <FileSpreadsheet className="w-4 h-4" />
-              Rekap Google Drive
+              Rekap Drive
+            </button>
+            <button
+              onClick={() => setActiveTab('admin')}
+              className={`px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5 border ${
+                activeTab === 'admin'
+                  ? 'bg-amber-400 text-emerald-950 border-amber-300 shadow-inner'
+                  : 'text-amber-200 border-amber-400/30 hover:bg-emerald-800/60'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+              Mode Admin
             </button>
           </nav>
 
@@ -140,8 +152,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Mobile Navigation bar */}
-        <div className="md:hidden flex overflow-x-auto py-2 space-x-2 border-t border-emerald-700/40">
+        {/* Mobile & Tablet Navigation bar */}
+        <div className="xl:hidden flex overflow-x-auto py-2 space-x-2 border-t border-emerald-700/40">
           <button
             onClick={() => setActiveTab('home')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1 ${
@@ -181,6 +193,14 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" /> Rekap Drive
+          </button>
+          <button
+            onClick={() => setActiveTab('admin')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1 ${
+              activeTab === 'admin' ? 'bg-amber-400 text-emerald-950' : 'text-amber-200 hover:bg-emerald-800'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" /> Mode Admin
           </button>
         </div>
       </div>
