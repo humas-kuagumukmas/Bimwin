@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, CheckCircle2, XCircle, ArrowRight, RotateCcw, Award, FileSpreadsheet, Loader2, FileCheck, ClipboardList } from 'lucide-react';
 import type { Question } from '../data/bimwinData';
-import { saveRecordToGoogleSheets, BimwinRecord } from '../services/googleSheets';
+import { saveRecordToGoogleSheets } from '../services/googleSheets';
 
 interface PosttestQuizProps {
   questions: Question[];
+  pretestScore: number;
   onCompletePosttest: (score: number, passed: boolean) => void;
   onOpenSTL: (participantName: string, nik: string, facilitatorName: string, score: number) => void;
   userName: string;
@@ -13,6 +14,7 @@ interface PosttestQuizProps {
 
 export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
   questions,
+  pretestScore,
   onCompletePosttest,
   onOpenSTL,
   userName,
@@ -100,26 +102,24 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
     setIsSubmitted(true);
     onCompletePosttest(finalScore, isPassed);
 
-    // Automatically save to Google Sheets & Drive
+    // Automatically record result (pushes to Google Drive/Webhook when connected; otherwise queued for Admin sync)
     setIsSyncing(true);
-    setSyncStatus('Menyimpan rekap nilai perorangan ke Google Drive...');
-    const record: BimwinRecord = {
+    setSyncStatus('Mencatat hasil evaluasi Anda...');
+    const res = await saveRecordToGoogleSheets({
       tanggal: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }),
-      namaPeserta: participantName,
-      nik,
-      kontak,
-      nilaiPretest: 0,
+      namaPeserta: participantName.trim(),
+      nik: nik.trim(),
+      kontak: kontak.trim(),
+      nilaiPretest: pretestScore,
       nilaiPosttest: finalScore,
       status: isPassed ? 'LULUS' : 'TIDAK LULUS',
-      fasilitator: facilitatorName,
-    };
-
-    const res = await saveRecordToGoogleSheets(record);
+      fasilitator: facilitatorName.trim(),
+    });
     setIsSyncing(false);
     if (res.success) {
-      setSyncStatus('Berhasil tersimpan otomatis di Google Sheets (KUA_Gumukmas_Rekap_Bimwin)!');
+      setSyncStatus('Hasil evaluasi Anda telah tercatat dan terkirim untuk verifikasi Admin KUA Gumukmas.');
     } else {
-      setSyncStatus(`Tersimpan lokal (Google Drive info: ${res.error})`);
+      setSyncStatus('Hasil evaluasi Anda telah tercatat. Silakan tunjukkan STL Bimwin kepada Admin KUA Gumukmas.');
     }
   };
 
@@ -323,16 +323,16 @@ export const PosttestQuiz: React.FC<PosttestQuizProps> = ({
             <span className="text-xs text-slate-400 block mt-1">Status: {passed ? 'LULUS (KKM ≥ 70)' : 'REMEDIAL'}</span>
           </div>
 
-          {/* Google Sheets Sync Status notice */}
+          {/* Result record notice */}
           <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 max-w-md mx-auto flex items-center justify-center gap-2">
             {isSyncing ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-                <span>Menyimpan otomatis ke Google Drive...</span>
+                <span>Mencatat hasil evaluasi...</span>
               </>
             ) : (
               <>
-                <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                 <span>{syncStatus}</span>
               </>
             )}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Award, FileSpreadsheet, Home, LogOut, User as UserIcon, ShieldCheck, Settings } from 'lucide-react';
+import { BookOpen, Award, Home, LogOut, User as UserIcon, ShieldCheck, Settings } from 'lucide-react';
 import { User } from 'firebase/auth';
 import type { AppTab } from '../services/contentStorage';
 
@@ -91,17 +91,6 @@ export const Header: React.FC<HeaderProps> = ({
               Posttest
             </button>
             <button
-              onClick={() => setActiveTab('logs')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 ${
-                activeTab === 'logs'
-                  ? 'bg-emerald-700 text-white shadow-inner'
-                  : 'text-emerald-100 hover:bg-emerald-800/60'
-              }`}
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              Rekap Drive
-            </button>
-            <button
               onClick={() => setActiveTab('admin')}
               className={`px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5 border ${
                 activeTab === 'admin'
@@ -185,14 +174,6 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" /> Posttest
-          </button>
-          <button
-            onClick={() => setActiveTab('logs')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1 ${
-              activeTab === 'logs' ? 'bg-emerald-700 text-white' : 'text-emerald-100 hover:bg-emerald-800'
-            }`}
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> Rekap Drive
           </button>
           <button
             onClick={() => setActiveTab('admin')}

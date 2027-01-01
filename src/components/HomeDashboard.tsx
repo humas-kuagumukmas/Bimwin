@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Award, ShieldCheck, FileSpreadsheet, CheckCircle2, ArrowRight, User as UserIcon } from 'lucide-react';
+import { BookOpen, Award, ShieldCheck, FileCheck, CheckCircle2, ArrowRight } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { BimwinModule } from '../data/bimwinData';
 import type { AppTab } from '../services/contentStorage';
@@ -36,7 +36,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             Selamat Datang, {user?.displayName || 'Calon Pengantin'}!
           </h2>
           <p className="text-emerald-100 text-sm sm:text-base leading-relaxed mb-6">
-            Ikuti seluruh rangkaian Bimbingan Perkawinan (Bimwin) mandiri, kerjakan pretest dan posttest untuk menguji pemahaman Anda, dapatkan sertifikat kelulusan digital, dan rekap nilai otomatis tersimpan di Google Drive.
+            Ikuti seluruh rangkaian Bimbingan Perkawinan (Bimwin) mandiri, kerjakan pretest dan posttest untuk menguji pemahaman Anda, lalu unduh Surat Tanda Lulus (STL Bimwin) untuk ditunjukkan kepada Admin KUA Gumukmas.
           </p>
           <div className="flex flex-wrap gap-3">
             <button
@@ -141,36 +141,43 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </button>
         </div>
 
-        {/* Card 4: Certificate & Drive */}
+        {/* Card 4: STL Bimwin */}
         <div className="bg-white rounded-2xl p-6 shadow-md border border-slate-100 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
-                <FileSpreadsheet className="w-6 h-6" />
+                <FileCheck className="w-6 h-6" />
               </div>
-              <span className="text-xs font-semibold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full">
-                Google Sheets
+              <span
+                className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+                  posttestResult?.passed
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-amber-50 text-amber-800'
+                }`}
+              >
+                {posttestResult?.passed ? 'Siap Cetak' : 'Perorangan'}
               </span>
             </div>
-            <h3 className="font-bold text-slate-900 text-lg mb-1">STL Bimwin & Rekap</h3>
-            <p className="text-xs text-slate-500 mb-4">Unduh Surat Tanda Lulus untuk ditunjukkan ke Admin KUA & cek rekap di Drive.</p>
+            <h3 className="font-bold text-slate-900 text-lg mb-1">STL Bimwin</h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Unduh Surat Tanda Lulus setelah lulus Posttest untuk ditunjukkan kepada Admin KUA.
+            </p>
           </div>
-          <div className="flex items-center justify-between">
-            {posttestResult?.passed && (
-              <button
-                onClick={onOpenCertificate}
-                className="text-xs font-bold text-amber-700 hover:text-amber-900 flex items-center gap-1"
-              >
-                Lihat STL Bimwin <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
+          {posttestResult?.passed ? (
             <button
-              onClick={() => setActiveTab('logs')}
-              className="text-xs font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1 ml-auto"
+              onClick={onOpenCertificate}
+              className="text-xs font-bold text-amber-700 hover:text-amber-900 flex items-center gap-1"
             >
-              Rekap Drive <ArrowRight className="w-3.5 h-3.5" />
+              Lihat STL Bimwin <ArrowRight className="w-3.5 h-3.5" />
             </button>
-          </div>
+          ) : (
+            <button
+              onClick={() => setActiveTab('posttest')}
+              className="text-xs font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1"
+            >
+              Kerjakan Posttest <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

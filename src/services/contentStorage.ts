@@ -6,7 +6,7 @@ import {
   type Question,
 } from '../data/bimwinData';
 
-export type AppTab = 'home' | 'modules' | 'pretest' | 'posttest' | 'logs' | 'admin';
+export type AppTab = 'home' | 'modules' | 'pretest' | 'posttest' | 'admin';
 
 const MODULES_KEY = 'kua_gumukmas_modules_v1';
 const PRETEST_KEY = 'kua_gumukmas_pretest_v1';

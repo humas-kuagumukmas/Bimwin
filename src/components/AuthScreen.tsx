@@ -1,14 +1,24 @@
 import React from 'react';
-import { BookOpen, Award, FileSpreadsheet, ShieldCheck, UserCheck } from 'lucide-react';
+import { BookOpen, Award, ExternalLink, FileSpreadsheet, UserCheck } from 'lucide-react';
+import { isInIframe } from '../services/auth';
 
 interface AuthScreenProps {
   onSignIn: () => void;
+  onRedirectSignIn?: () => void;
   onGuestLogin: () => void;
   isSigningIn: boolean;
   notice: string | null;
+  errorCode?: string | null;
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onGuestLogin, isSigningIn, notice }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({
+  onSignIn,
+  onRedirectSignIn,
+  onGuestLogin,
+  isSigningIn,
+  notice,
+  errorCode,
+}) => {
   return (
     <div className="min-h-[85vh] bg-gradient-to-b from-emerald-50 via-teal-50 to-slate-100 flex items-center justify-center px-4 py-12">
       <div className="max-w-4xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden border border-emerald-100 grid md:grid-cols-12 gap-0">
@@ -68,8 +78,32 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onGuestLogin, 
           </div>
 
           {notice && (
-            <div className="mb-6 p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl">
-              {notice}
+            <div className="mb-6 p-3.5 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-xl space-y-2">
+              <p className="font-medium leading-relaxed">{notice}</p>
+              {errorCode === 'auth/popup-blocked' && (
+                <div className="pt-1">
+                  {isInIframe() ? (
+                    <a
+                      href={window.location.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-bold transition"
+                    >
+                      Buka di Tab Baru <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : (
+                    onRedirectSignIn && (
+                      <button
+                        type="button"
+                        onClick={onRedirectSignIn}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-bold transition"
+                      >
+                        Masuk Tanpa Pop-up
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
             </div>
           )}
 

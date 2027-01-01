@@ -3,11 +3,19 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardList,
+  Copy,
   Download,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  KeyRound,
+  Lock,
+  LogOut,
   Pencil,
   Plus,
   RotateCcw,
   Search,
+  Settings,
   ShieldAlert,
   Trash2,
   Upload,
@@ -15,8 +23,15 @@ import {
 } from 'lucide-react';
 import type { BimwinModule, Question } from '../data/bimwinData';
 import { parseContentBundle, type BimwinContentBundle } from '../services/contentStorage';
-
-const OFFICIAL_ADMIN_EMAIL = 'humaskuagumukmas@gmail.com';
+import {
+  changeAdminPassword,
+  getWebhookUrl,
+  isUsingDefaultPassword,
+  saveWebhookUrl,
+  verifyAdminPassword,
+} from '../services/adminAuth';
+import type { GoogleSignInOutcome } from '../services/auth';
+import { AdminDriveLogs } from './AdminDriveLogs';
 
 const ICON_OPTIONS = [
   { value: 'HeartHandshake', label: 'Keluarga / Pernikahan' },
@@ -26,8 +41,33 @@ const ICON_OPTIONS = [
   { value: 'BookOpen', label: 'Umum / Literasi' },
 ];
 
+const APPS_SCRIPT_SNIPPET = `function doPost(e) {
+  var sheetName = 'Rekap Bimwin';
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['Tanggal','Nama Peserta','NIK / No. Pendaftaran','No. HP / WhatsApp','Nilai Pretest','Nilai Posttest','Status Kelulusan','Fasilitator']);
+  }
+  var data = JSON.parse(e.postData.contents);
+  sheet.appendRow([
+    data.tanggal,
+    data.namaPeserta,
+    "'" + data.nik,
+    "'" + data.kontak,
+    data.nilaiPretest,
+    data.nilaiPosttest,
+    data.status,
+    data.fasilitator
+  ]);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
 interface AdminPanelProps {
   userEmail?: string;
+  isAdminAuthenticated: boolean;
+  onAdminLoginSuccess: () => void;
+  onAdminLogout: () => void;
+  onConnectGoogle: () => Promise<GoogleSignInOutcome>;
   modules: BimwinModule[];
   pretestQuestions: Question[];
   posttestQuestions: Question[];
@@ -39,6 +79,8 @@ interface AdminPanelProps {
   onResetPosttest: () => void;
   onImportBundle: (bundle: BimwinContentBundle) => void;
 }
+
+type AdminSection = 'rekap' | 'materi' | 'soal' | 'pengaturan';
 
 type ConfirmAction = {
   title: string;
@@ -91,6 +133,10 @@ const emptyQuestionForm = (target: 'pretest' | 'posttest'): QuestionFormState =>
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   userEmail,
+  isAdminAuthenticated,
+  onAdminLoginSuccess,
+  onAdminLogout,
+  onConnectGoogle,
   modules,
   pretestQuestions,
   posttestQuestions,
@@ -102,7 +148,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onResetPosttest,
   onImportBundle,
 }) => {
-  const [section, setSection] = useState<'materi' | 'soal'>('materi');
+  // Admin Login Form state
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
+
+  // Dashboard section state
+  const [section, setSection] = useState<AdminSection>('rekap');
   const [quizTarget, setQuizTarget] = useState<'pretest' | 'posttest'>('pretest');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -113,10 +166,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [questionForm, setQuestionForm] = useState<QuestionFormState | null>(null);
   const [questionError, setQuestionError] = useState<string | null>(null);
 
+  // Password change form state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [usingDefaultPw, setUsingDefaultPw] = useState(() => isUsingDefaultPassword());
+
+  // Webhook URL state
+  const [webhookUrlInput, setWebhookUrlInput] = useState(() => getWebhookUrl());
+  const [webhookFeedback, setWebhookFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [copiedScript, setCopiedScript] = useState(false);
+
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const isOfficialAdmin = userEmail?.toLowerCase() === OFFICIAL_ADMIN_EMAIL;
 
   const activeQuestions = quizTarget === 'pretest' ? pretestQuestions : posttestQuestions;
 
@@ -136,7 +200,71 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setStatusMessage({ type, text });
     window.setTimeout(() => {
       setStatusMessage((prev) => (prev?.text === text ? null : prev));
-    }, 4000);
+    }, 4500);
+  };
+
+  // --- Admin Login Handler ---
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setIsVerifying(true);
+    try {
+      const ok = await verifyAdminPassword(loginPassword);
+      if (ok) {
+        setLoginPassword('');
+        setUsingDefaultPw(isUsingDefaultPassword());
+        onAdminLoginSuccess();
+      } else {
+        setLoginError('Password Admin salah. Silakan coba kembali.');
+      }
+    } catch {
+      setLoginError('Gagal memverifikasi password di browser ini.');
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  // --- Change Password Handler ---
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordFeedback(null);
+    const res = await changeAdminPassword(currentPassword, newPassword, confirmPassword);
+    if (res.success) {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setUsingDefaultPw(false);
+      setPasswordFeedback({ type: 'success', text: 'Password Admin berhasil diperbarui.' });
+    } else {
+      setPasswordFeedback({ type: 'error', text: res.error || 'Gagal mengubah password.' });
+    }
+  };
+
+  // --- Save Webhook Handler ---
+  const handleSaveWebhook = (e: React.FormEvent) => {
+    e.preventDefault();
+    setWebhookFeedback(null);
+    const res = saveWebhookUrl(webhookUrlInput);
+    if (res.success) {
+      setWebhookFeedback({
+        type: 'success',
+        text: webhookUrlInput.trim()
+          ? 'URL Webhook berhasil disimpan. Hasil Posttest berikutnya akan otomatis dikirim ke spreadsheet tersebut.'
+          : 'URL Webhook telah dikosongkan.',
+      });
+    } else {
+      setWebhookFeedback({ type: 'error', text: res.error || 'URL tidak valid.' });
+    }
+  };
+
+  const handleCopyScript = async () => {
+    try {
+      await navigator.clipboard.writeText(APPS_SCRIPT_SNIPPET);
+      setCopiedScript(true);
+      window.setTimeout(() => setCopiedScript(false), 2500);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   // --- Module handlers ---
@@ -371,6 +499,67 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.target.value = '';
   };
 
+  // --- LOCKED VIEW: ADMIN PASSWORD GATE ---
+  if (!isAdminAuthenticated) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-14">
+        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-xl border border-emerald-100 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-900 text-amber-300 mx-auto flex items-center justify-center shadow-lg">
+              <Lock className="w-8 h-8" />
+            </div>
+            <span className="inline-block text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 px-3 py-1 rounded-full">
+              Akses Terbatas
+            </span>
+            <h2 className="text-2xl font-extrabold text-slate-900">Login Admin KUA</h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Masukkan password Admin untuk membuka Rekap Nilai Google Drive, Kelola Materi &amp; Soal, serta Pengaturan Admin.
+            </p>
+          </div>
+
+          {loginError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+              {loginError}
+            </div>
+          )}
+
+          <form onSubmit={handleAdminLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Password Admin</label>
+              <div className="relative">
+                <input
+                  type={showLoginPassword ? 'text' : 'password'}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Masukkan password Admin"
+                  autoComplete="current-password"
+                  required
+                  className="w-full pl-4 pr-11 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword(!showLoginPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  aria-label="Tampilkan atau sembunyikan password"
+                >
+                  {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isVerifying}
+              className="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-3.5 rounded-xl shadow-lg transition disabled:opacity-60 text-sm"
+            >
+              {isVerifying ? 'Memverifikasi...' : 'Masuk Dashboard Admin'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header Banner */}
@@ -378,58 +567,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-900 px-3 py-1 rounded-full border border-amber-300">
-              Mode Admin
+              Dashboard Admin KUA Gumukmas
             </span>
-            {isOfficialAdmin ? (
-              <span className="text-xs font-semibold bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full border border-emerald-200 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Terverifikasi: {userEmail}
-              </span>
-            ) : (
-              <span className="text-xs font-semibold bg-slate-100 text-slate-600 px-3 py-1 rounded-full border border-slate-200">
-                Penyimpanan Lokal Browser
+            {usingDefaultPw && (
+              <span className="text-xs font-semibold bg-red-50 text-red-700 px-3 py-1 rounded-full border border-red-200 flex items-center gap-1">
+                <ShieldAlert className="w-3.5 h-3.5" /> Disarankan segera ganti password bawaan
               </span>
             )}
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-            Kelola Materi & Bank Soal Bimwin
+            Pusat Kontrol Admin Bimwin
           </h2>
           <p className="text-slate-600 text-sm mt-1">
-            Tambah, ubah, atau hapus modul materi dan soal Pretest/Posttest beserta pembahasan. Perubahan langsung aktif di seluruh aplikasi dan tersimpan di browser ini.
+            Kelola rekap nilai peserta &amp; Google Drive, materi modul, bank soal Pretest/Posttest, serta keamanan password Admin.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            onClick={handleExport}
-            className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition flex items-center gap-1.5"
-          >
-            <Download className="w-4 h-4" /> Ekspor JSON
-          </button>
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
-          >
-            <Upload className="w-4 h-4" /> Impor JSON
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleImportFile}
-            className="hidden"
-          />
-        </div>
+        <button
+          onClick={onAdminLogout}
+          className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 font-bold text-xs transition flex items-center gap-1.5 self-start lg:self-center shrink-0"
+        >
+          <LogOut className="w-4 h-4" /> Keluar Mode Admin
+        </button>
       </div>
-
-      {/* Info Notice when not official email */}
-      {!isOfficialAdmin && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-amber-900">
-          <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            Perubahan Materi &amp; Soal disimpan pada browser perangkat ini. Gunakan tombol <strong>Ekspor JSON</strong> untuk mencadangkan atau memindahkan data ke perangkat lain. Masuk dengan akun Google resmi <strong>{OFFICIAL_ADMIN_EMAIL}</strong> untuk sinkronisasi rekap nilai ke Google Drive.
-          </p>
-        </div>
-      )}
 
       {/* Toast Message */}
       {statusMessage && (
@@ -447,32 +607,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       )}
 
-      {/* Section Switcher */}
+      {/* Navigation Sub-tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="inline-flex flex-wrap bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm gap-1">
+          <button
+            onClick={() => setSection('rekap')}
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
+              section === 'rekap' ? 'bg-emerald-800 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <FileSpreadsheet className="w-4 h-4" /> Rekap &amp; Drive
+          </button>
           <button
             onClick={() => setSection('materi')}
-            className={`px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
-              section === 'materi'
-                ? 'bg-emerald-800 text-white shadow'
-                : 'text-slate-600 hover:bg-slate-100'
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
+              section === 'materi' ? 'bg-emerald-800 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <BookOpen className="w-4 h-4" /> Kelola Materi ({modules.length})
           </button>
           <button
             onClick={() => setSection('soal')}
-            className={`px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
-              section === 'soal'
-                ? 'bg-emerald-800 text-white shadow'
-                : 'text-slate-600 hover:bg-slate-100'
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
+              section === 'soal' ? 'bg-emerald-800 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <ClipboardList className="w-4 h-4" /> Kelola Soal ({pretestQuestions.length + posttestQuestions.length})
           </button>
+          <button
+            onClick={() => setSection('pengaturan')}
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
+              section === 'pengaturan' ? 'bg-emerald-800 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Settings className="w-4 h-4" /> Pengaturan
+          </button>
         </div>
 
-        {section === 'materi' ? (
+        {section === 'materi' && (
           <div className="flex items-center gap-2">
             <button
               onClick={requestResetModules}
@@ -487,7 +659,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <Plus className="w-4 h-4" /> Tambah Modul
             </button>
           </div>
-        ) : (
+        )}
+
+        {section === 'soal' && (
           <div className="flex items-center gap-2">
             <button
               onClick={requestResetQuestions}
@@ -505,6 +679,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         )}
       </div>
 
+      {/* REKAP & GOOGLE DRIVE SECTION */}
+      {section === 'rekap' && (
+        <AdminDriveLogs userEmail={userEmail} onConnectGoogle={onConnectGoogle} />
+      )}
+
       {/* MATERI SECTION */}
       {section === 'materi' && (
         <div className="space-y-4">
@@ -512,7 +691,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="bg-white rounded-3xl p-12 text-center border border-slate-100 shadow-sm">
               <BookOpen className="w-12 h-12 mx-auto text-slate-300 mb-3" />
               <p className="font-bold text-slate-700">Belum ada modul materi</p>
-              <p className="text-xs text-slate-500 mt-1 mb-4">Klik tombol Tambah Modul untuk membuat materi baru atau Reset Bawaan.</p>
+              <p className="text-xs text-slate-500 mt-1 mb-4">
+                Klik tombol Tambah Modul untuk membuat materi baru atau Reset Bawaan.
+              </p>
               <button
                 onClick={openAddModule}
                 className="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-900 transition"
@@ -536,9 +717,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                     <h3 className="font-bold text-slate-900 text-base leading-snug">{mod.title}</h3>
                     <p className="text-xs text-slate-600 mt-1">{mod.subtitle}</p>
-                    <p className="text-[11px] font-semibold text-emerald-700 mt-3">
-                      Pengampu: {mod.instructor}
-                    </p>
+                    <p className="text-[11px] font-semibold text-emerald-700 mt-3">Pengampu: {mod.instructor}</p>
                     <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500">
                       <span>{mod.summary.length} paragraf ringkasan</span>
                       <span>•</span>
@@ -606,7 +785,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <ClipboardList className="w-12 h-12 mx-auto text-slate-300 mb-3" />
               <p className="font-bold text-slate-700">Tidak ada soal ditemukan</p>
               <p className="text-xs text-slate-400 mt-1">
-                {searchTerm ? 'Coba kata kunci pencarian lain.' : 'Klik tombol Tambah Soal untuk menambahkan pertanyaan baru.'}
+                {searchTerm
+                  ? 'Coba kata kunci pencarian lain.'
+                  : 'Klik tombol Tambah Soal untuk menambahkan pertanyaan baru.'}
               </p>
             </div>
           ) : (
@@ -668,6 +849,173 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* PENGATURAN ADMIN SECTION */}
+      {section === 'pengaturan' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Card: Change Admin Password */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-slate-100 space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                <KeyRound className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900">Ubah Password Admin</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Hanya Admin yang dapat mengubah password dashboard ini. Password disimpan dalam bentuk terenkripsi (hash SHA-256).
+                </p>
+              </div>
+            </div>
+
+            {passwordFeedback && (
+              <div
+                className={`p-3 rounded-xl text-xs font-semibold border ${
+                  passwordFeedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                {passwordFeedback.text}
+              </div>
+            )}
+
+            <form onSubmit={handleChangePassword} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Password Lama</label>
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Password Baru (min. 6 karakter)</label>
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Konfirmasi Password Baru</label>
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showPasswords}
+                  onChange={(e) => setShowPasswords(e.target.checked)}
+                  className="accent-emerald-700"
+                />
+                Tampilkan password
+              </label>
+
+              <div>
+                <button
+                  type="submit"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-sm font-bold bg-emerald-800 hover:bg-emerald-900 text-white shadow-md transition"
+                >
+                  Simpan Password Baru
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Card: Backup JSON + Apps Script Auto-Sync */}
+          <div className="space-y-6">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-slate-100 space-y-4">
+              <h3 className="text-lg font-extrabold text-slate-900">Cadangan Materi &amp; Soal</h3>
+              <p className="text-xs text-slate-500">
+                Ekspor seluruh materi dan soal ke file JSON untuk cadangan atau memindahkannya ke perangkat Admin lain.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={handleExport}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" /> Ekspor JSON
+                </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
+                >
+                  <Upload className="w-4 h-4" /> Impor JSON
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportFile}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-slate-100 space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-900">Otomatisasi Lintas Perangkat (Opsional)</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pasang URL Web App Google Apps Script dari spreadsheet <strong>humaskuagumukmas@gmail.com</strong> agar setiap peserta yang mengerjakan di HP sendiri langsung tercatat ke Google Sheets tanpa login ke akun admin.
+                  </p>
+                </div>
+              </div>
+
+              {webhookFeedback && (
+                <div
+                  className={`p-3 rounded-xl text-xs font-semibold border ${
+                    webhookFeedback.type === 'success'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-red-50 border-red-200 text-red-700'
+                  }`}
+                >
+                  {webhookFeedback.text}
+                </div>
+              )}
+
+              <form onSubmit={handleSaveWebhook} className="space-y-3">
+                <input
+                  type="url"
+                  value={webhookUrlInput}
+                  onChange={(e) => setWebhookUrlInput(e.target.value)}
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-bold text-xs shadow transition"
+                  >
+                    Simpan URL Webhook
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyScript}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition flex items-center gap-1.5"
+                  >
+                    {copiedScript ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedScript ? 'Kode Disalin' : 'Salin Kode Apps Script'}
+                  </button>
+                </div>
+              </form>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Cara pasang singkat: Buka spreadsheet di Drive → <strong>Ekstensi → Apps Script</strong> → tempel kode di atas → <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>) → salin URL Web App ke kolom di atas.
+              </p>
+            </div>
+          </div>
         </div>
       )}
 

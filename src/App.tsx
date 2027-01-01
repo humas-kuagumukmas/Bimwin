@@ -1,13 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { User } from 'firebase/auth';
-import { initAuth, googleSignIn, loginAsGuest, logout } from './services/auth';
+import {
+  googleSignIn,
+  googleSignInWithRedirect,
+  initAuth,
+  loginAsGuest,
+  logout,
+  type GoogleSignInOutcome,
+} from './services/auth';
 import { Header } from './components/Header';
 import { AuthScreen } from './components/AuthScreen';
 import { HomeDashboard } from './components/HomeDashboard';
 import { ModuleList } from './components/ModuleList';
 import { PretestQuiz } from './components/PretestQuiz';
 import { PosttestQuiz } from './components/PosttestQuiz';
-import { AdminDriveLogs } from './components/AdminDriveLogs';
 import { AdminPanel } from './components/AdminPanel';
 import { STLModal } from './components/STLModal';
 import type { BimwinModule, Question } from './data/bimwinData';
@@ -33,6 +39,7 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
 
   // Managed Materi & Soal (loaded from localStorage or defaults)
   const [modules, setModules] = useState<BimwinModule[]>(() => loadModules());
@@ -64,21 +71,36 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  const handleLogin = async () => {
+  const [authBlockedCode, setAuthBlockedCode] = useState<string | null>(null);
+
+  const handleLogin = async (): Promise<GoogleSignInOutcome> => {
+    // Invoke popup immediately inside the click gesture before heavy state updates
+    const resultPromise = googleSignIn();
     setIsSigningIn(true);
     setAuthNotice(null);
-    try {
-      const result = await googleSignIn();
-      if (result) {
-        setUser(result.user);
-        setParticipantName(result.user.displayName || 'Peserta Bimwin');
-        setNeedsAuth(false);
-      }
-    } catch (err: any) {
-      console.error('Login failed:', err);
-      setAuthNotice(err.message || 'Gagal masuk. Izinkan pop-up atau periksa koneksi Google Anda.');
-    } finally {
+    setAuthBlockedCode(null);
+
+    const outcome = await resultPromise;
+    setIsSigningIn(false);
+
+    if (outcome.ok && outcome.user) {
+      setUser(outcome.user);
+      setParticipantName(outcome.user.displayName || 'Peserta Bimwin');
+      setNeedsAuth(false);
+    } else {
+      setAuthNotice(outcome.error || 'Gagal masuk. Silakan coba lagi.');
+      setAuthBlockedCode(outcome.code || null);
+    }
+    return outcome;
+  };
+
+  const handleRedirectLogin = async () => {
+    setIsSigningIn(true);
+    setAuthNotice(null);
+    const outcome = await googleSignInWithRedirect();
+    if (!outcome.ok) {
       setIsSigningIn(false);
+      setAuthNotice(outcome.error || 'Gagal memulai login tanpa pop-up.');
     }
   };
 
@@ -92,6 +114,8 @@ export default function App() {
   const handleLogout = async () => {
     await logout();
     setUser(null);
+    setIsAdminAuthenticated(false);
+    setActiveTab('home');
     setNeedsAuth(true);
   };
 
@@ -149,9 +173,11 @@ export default function App() {
     return (
       <AuthScreen
         onSignIn={handleLogin}
+        onRedirectSignIn={handleRedirectLogin}
         onGuestLogin={handleGuestLogin}
         isSigningIn={isSigningIn}
         notice={authNotice}
+        errorCode={authBlockedCode}
       />
     );
   }
@@ -195,6 +221,7 @@ export default function App() {
           {activeTab === 'posttest' && (
             <PosttestQuiz
               questions={posttestQuestions}
+              pretestScore={pretestResult?.score ?? 0}
               onCompletePosttest={(score, passed) => {
                 setPosttestResult({ score, passed });
               }}
@@ -209,11 +236,16 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'logs' && <AdminDriveLogs userEmail={user?.email || ''} />}
-
           {activeTab === 'admin' && (
             <AdminPanel
               userEmail={user?.email || ''}
+              isAdminAuthenticated={isAdminAuthenticated}
+              onAdminLoginSuccess={() => setIsAdminAuthenticated(true)}
+              onAdminLogout={() => {
+                setIsAdminAuthenticated(false);
+                setActiveTab('home');
+              }}
+              onConnectGoogle={handleLogin}
               modules={modules}
               pretestQuestions={pretestQuestions}
               posttestQuestions={posttestQuestions}
